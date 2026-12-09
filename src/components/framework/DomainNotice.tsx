@@ -1,15 +1,15 @@
 import { Box, Typography } from "@mui/material";
 import { useConfigStore } from "../../store/configStore";
 import { useUserStore } from "../../store/userStore";
+import { getBannerDomain } from "../../utils/domains";
 
 export default function DomainNotice() {
-  const { domain } = useUserStore();
+  const { domain, role, domains } = useUserStore();
   const getDomain = useConfigStore((s) => s.getDomain);
 
   if (!domain) return null;
 
-  const domainConfig = getDomain(domain);
-  const label = domainConfig?.uri ?? domain;
+  const label = getBannerDomain(role, domains, domain, getDomain(domain));
 
   return (
     <Box
