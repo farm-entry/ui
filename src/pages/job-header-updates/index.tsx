@@ -3,12 +3,7 @@ import { useEffect, useRef, useState } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate } from "react-router";
 import LoadingSpinner from "../../components/framework/LoadingSpinner";
-import {
-  DatePicker,
-  TextField,
-  TypeAhead,
-  TypeAheadOption
-} from "../../components/inputs";
+import { DatePicker, TextField, TypeAhead, TypeAheadOption } from "../../components/inputs";
 import CustomFormsLayout from "../../layouts/forms";
 import { tableEditService } from "../../services/tableEditApi";
 import { useConfirmationStore } from "../../store/confirmationStore";
@@ -19,7 +14,8 @@ import {
   TableEditJob,
   TableEditJobDetailResponse,
   TableEditJobFormData,
-  TableEditResource
+  TableEditResource,
+  TableEditUser
 } from "../../store/types/tableEdit";
 import { formatDateToYYYYMMDDNoTimestamp, parseYYYYMMDDToLocalDate } from "../../utils/date";
 import { numberDescriptionPostingGroupFormatter } from "../../utils/strings";
@@ -35,7 +31,8 @@ const emptyFormValues: TableEditJobFormData = {
   pigSourceFlow: "",
   feedmill: "",
   nutrition: "",
-  person: ""
+  person: "",
+  supervisor: ""
 };
 
 const statusOptions: (TypeAheadOption & Record<string, unknown>)[] = JOB_STATUSES.map((s) => ({
@@ -122,7 +119,8 @@ export default function JobHeaderUpdatesPage() {
           pigSourceFlow: detail.job.pigSourceFlow,
           feedmill: detail.job.feedmill,
           nutrition: detail.job.nutrition,
-          person: detail.job.personResponsible
+          person: detail.job.personResponsible,
+          supervisor: detail.job.projectManager
         };
         lastFetchedValues.current = fetched;
         reset(fetched);
@@ -161,9 +159,65 @@ export default function JobHeaderUpdatesPage() {
     tableEditService
       .patchJob(jobNumber, patchFields)
       .then(() => {
+        const labelFromList = <T extends Record<string, unknown>>(
+          list: T[],
+          keyField: keyof T,
+          value: string,
+          labelField: keyof T
+        ) => (list.find((o) => String(o[keyField]) === value)?.[labelField] as string) ?? value;
+
         navigate("/post-success", {
           state: {
-            formData: { form: "JOB HEADER UPDATE", jobNumber },
+            formData: {
+              form: "JOB HEADER UPDATE",
+              jobNumber,
+              status: data.status,
+              startDate: data.startDate,
+              endDate: data.endDate,
+              description: data.description,
+              healthStatus: data.healthStatus,
+              healthStatusLabel: labelFromList(
+                jobDetail?.healthStatuses ?? [],
+                "code",
+                data.healthStatus,
+                "description"
+              ),
+              pigSourceFlow: data.pigSourceFlow,
+              pigSourceFlowLabel: labelFromList(
+                jobDetail?.pigSourceFlow ?? [],
+                "code",
+                data.pigSourceFlow,
+                "description"
+              ),
+              nutrition: data.nutrition,
+              nutritionLabel: labelFromList(
+                jobDetail?.nutrition ?? [],
+                "code",
+                data.nutrition,
+                "description"
+              ),
+              feedmill: data.feedmill,
+              feedmillLabel: labelFromList(
+                jobDetail?.feedmill ?? [],
+                "code",
+                data.feedmill,
+                "description"
+              ),
+              person: data.person,
+              personLabel: labelFromList(
+                jobDetail?.resources ?? [],
+                "number",
+                data.person,
+                "name"
+              ),
+              supervisor: data.supervisor,
+              supervisorLabel: labelFromList(
+                (jobDetail?.users ?? []) as unknown as Record<string, unknown>[],
+                "username",
+                data.supervisor,
+                "name"
+              )
+            },
             section: "job-header-updates"
           }
         });
@@ -188,6 +242,14 @@ export default function JobHeaderUpdatesPage() {
     jobDetail?.feedmill ?? [];
   const resourceOptions: (TableEditResource & Record<string, unknown>)[] =
     jobDetail?.resources ?? [];
+  // NAV users are the supervisor (Project Manager) pool; skip entries with no display name.
+  const userOptions: (TableEditUser & Record<string, unknown>)[] = (jobDetail?.users ?? []).filter(
+    (u) => u.name
+  );
+
+  const supervisorValue = watch("supervisor");
+  const supervisorNotInList =
+    !!supervisorValue && !userOptions.some((u) => u.username === supervisorValue);
 
   const jobSelected = !!jobDetail;
 
@@ -236,7 +298,10 @@ export default function JobHeaderUpdatesPage() {
                   <TypeAhead
                     {...register("status", { required: "Status is required." })}
                     handleChange={(option) => {
-                      setValue("status", option ? (option.value as "Planning" | "Open" | "Completed") : "");
+                      setValue(
+                        "status",
+                        option ? (option.value as "Planning" | "Open" | "Completed") : ""
+                      );
                     }}
                     watch={watch}
                     label="Status"
@@ -246,9 +311,7 @@ export default function JobHeaderUpdatesPage() {
                     valueList={statusOptions}
                     placeholder="Select a status..."
                   />
-                  {errors.status && (
-                    <FormHelperText error>{errors.status.message}</FormHelperText>
-                  )}
+                  {errors.status && <FormHelperText error>{errors.status.message}</FormHelperText>}
                 </Stack>
 
                 {/* 2. Start Date */}
@@ -379,14 +442,26 @@ export default function JobHeaderUpdatesPage() {
                   />
                 </Stack>
 
-                {/* 11. Supervisor / Project Manager — read-only */}
-                <Stack spacing={0.5}>
-                  <Typography variant="caption" color="text.secondary">
-                    Supervisor (Project Manager)
-                  </Typography>
-                  <Typography variant="body1">
-                    {jobDetail.job.projectManager || "—"}
-                  </Typography>
+                {/* 11. Supervisor / Project Manager */}
+                <Stack>
+                  <TypeAhead
+                    {...register("supervisor")}
+                    handleChange={(option) => {
+                      setValue("supervisor", option ? String(option.value) : "");
+                    }}
+                    watch={watch}
+                    label="Supervisor"
+                    fieldName="supervisor"
+                    labelKey="name"
+                    valueKey="username"
+                    valueList={userOptions}
+                    placeholder="Select a supervisor..."
+                  />
+                  {supervisorNotInList && (
+                    <FormHelperText>
+                      Current supervisor "{supervisorValue}" is not in the user list.
+                    </FormHelperText>
+                  )}
                 </Stack>
               </>
             )}
