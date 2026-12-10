@@ -25,7 +25,7 @@ import { useAuth } from "../../hooks/useAuth";
 import { useConfigStore } from "../../store/configStore";
 import { useConfirmationStore } from "../../store/confirmationStore";
 import { useUserStore } from "../../store/userStore";
-import { getSwitchableDomains } from "../../utils/domains";
+import { DOMAIN_SWITCHING_ENABLED, getSwitchableDomains } from "../../utils/domains";
 
 export default function AccountMenu() {
   const { logout } = useAuth();
@@ -40,7 +40,7 @@ export default function AccountMenu() {
   const handleMenuOpen = (event: React.MouseEvent<HTMLElement>) => {
     setAnchorEl(event.currentTarget);
     const needsAdminDomains = role === 'app_admin' || Object.values(domains).flat().includes('*');
-    if (needsAdminDomains && Object.keys(adminDomains).length === 0) {
+    if (DOMAIN_SWITCHING_ENABLED && needsAdminDomains && Object.keys(adminDomains).length === 0) {
       fetchDomains();
     }
   };
@@ -67,8 +67,9 @@ export default function AccountMenu() {
     );
   };
 
-  // const switchableDomains = getSwitchableDomains(role, domains, adminDomains, domain);
-  const switchableDomains: string[] = [];
+  const switchableDomains = DOMAIN_SWITCHING_ENABLED
+    ? getSwitchableDomains(role, domains, adminDomains, domain)
+    : [];
   const displayName = firstName || username;
   const initials = displayName?.charAt(0).toUpperCase();
 
